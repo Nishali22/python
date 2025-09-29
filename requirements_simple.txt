@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+llama-index
+llama-index-llms-openai
+llama-index-embeddings-openai
+llama-index-vector-stores-chroma
+chromadb
+pydantic
+python-dotenv
+openai
+python-multipart
+PyPDF2
+python-docx
+aiofiles
