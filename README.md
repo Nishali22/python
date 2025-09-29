@@ -1,20 +1,23 @@
 # Resume-Based Q&A System using LLMs
 
-A sophisticated Resume Q&A System that uses LlamaIndex, OpenAI's LLM, and FastAPI to answer questions based on resume content. The system ensures responses are grounded strictly in the provided resume data without hallucination.
+A sophisticated Resume Q&A System that uses LlamaIndex, OpenAI's LLM, and FastAPI to answer questions based on uploaded resume content. The system supports multiple file formats and ensures responses are grounded strictly in the provided resume data without hallucination.
 
 ## Features
 
+- **File Upload Support**: Upload PDF, DOCX, and TXT resume files
 - **Document Processing**: Uses LlamaIndex to process and embed resume content
 - **Vector Search**: Implements ChromaDB for efficient similarity search
 - **LLM Integration**: Leverages OpenAI's GPT-3.5-turbo for response generation
-- **RESTful API**: FastAPI-based endpoint for querying resume data
+- **RESTful API**: FastAPI-based endpoints for uploading and querying resume data
 - **Prompt Engineering**: Custom prompts to ensure accurate, grounded responses
 - **No Hallucination**: Responses are strictly based on resume content
+- **Web Interface**: HTML interface for easy testing and interaction
+- **Multi-Resume Support**: Handle multiple resumes with unique IDs
 
 ## Architecture
 
 ```
-Resume Data → LlamaIndex → Vector Store (ChromaDB) → Query Engine → LLM → Response
+File Upload → Text Extraction → LlamaIndex → Vector Store (ChromaDB) → Query Engine → LLM → Response
 ```
 
 ## Prerequisites
@@ -51,19 +54,22 @@ Resume Data → LlamaIndex → Vector Store (ChromaDB) → Query Engine → LLM 
    OPENAI_API_KEY=your_openai_api_key_here
    ```
 
-5. **Update resume data**
-   - Edit `resume_data.txt` with your actual resume content
-   - The system will automatically process and index this data
+5. **Start the server with upload functionality**
+   ```bash
+   python resume_qa_system_upload.py
+   ```
+
+The server will start on `http://localhost:8000`
 
 ## Usage
 
-### Starting the Server
+### Web Interface
 
-```bash
-python resume_qa_system.py
-```
-
-The server will start on `http://localhost:8000`
+Open `upload_interface.html` in your browser for an easy-to-use interface:
+- Upload resume files (PDF, DOCX, TXT)
+- View uploaded resumes
+- Ask questions about any uploaded resume
+- Delete resumes when no longer needed
 
 ### API Endpoints
 
@@ -72,34 +78,66 @@ The server will start on `http://localhost:8000`
 GET http://localhost:8000/health
 ```
 
-#### 2. Query Resume
+#### 2. Upload Resume
+```bash
+POST http://localhost:8000/upload
+Content-Type: multipart/form-data
+
+file: [resume file]
+```
+
+#### 3. List Uploaded Resumes
+```bash
+GET http://localhost:8000/resumes
+```
+
+#### 4. Query Resume
 ```bash
 POST http://localhost:8000/query
 Content-Type: application/json
 
 {
-  "query": "Tell me about yourself"
+  "query": "Tell me about yourself",
+  "resume_id": "optional-resume-id"
 }
+```
+
+#### 5. Delete Resume
+```bash
+DELETE http://localhost:8000/resumes/{resume_id}
 ```
 
 ### Example Usage
 
-#### Using curl:
+#### Upload a resume:
+```bash
+curl -X POST "http://localhost:8000/upload" \
+     -F "file=@your_resume.pdf"
+```
+
+#### Query a resume:
 ```bash
 curl -X POST "http://localhost:8000/query" \
      -H "Content-Type: application/json" \
-     -d '{"query": "What is your experience with machine learning?"}'
+     -d '{"query": "What is your experience with machine learning?", "resume_id": "your-resume-id"}'
 ```
 
 #### Using Python requests:
 ```python
 import requests
 
-response = requests.post(
+# Upload resume
+with open("resume.pdf", "rb") as f:
+    files = {"file": ("resume.pdf", f, "application/pdf")}
+    upload_response = requests.post("http://localhost:8000/upload", files=files)
+    resume_id = upload_response.json()["resume_id"]
+
+# Query resume
+query_response = requests.post(
     "http://localhost:8000/query",
-    json={"query": "Tell me about yourself"}
+    json={"query": "Tell me about yourself", "resume_id": resume_id}
 )
-print(response.json())
+print(query_response.json())
 ```
 
 ### Sample Queries
@@ -113,25 +151,33 @@ print(response.json())
 
 ## Testing
 
-Run the test script to verify the system:
+### Test the upload functionality:
+```bash
+python test_upload_system.py
+```
 
+### Test the original system:
 ```bash
 python test_system.py
 ```
 
-This will test various sample queries and display the responses.
+Both test scripts will verify various functionality and display the responses.
 
 ## Project Structure
 
 ```
 resume-qa-system/
-├── resume_qa_system.py      # Main FastAPI application
-├── resume_data.txt          # Resume content (update with your data)
-├── test_system.py           # Test script
-├── requirements.txt         # Python dependencies
-├── env_example.txt          # Environment variables template
-├── README.md               # This file
-└── chroma_db/              # Vector database (created automatically)
+├── resume_qa_system_upload.py  # Main FastAPI application with upload
+├── resume_qa_system.py         # Original FastAPI application
+├── upload_interface.html       # Web interface for testing
+├── test_upload_system.py       # Test script for upload functionality
+├── test_system.py              # Test script for original system
+├── resume_data.txt             # Sample resume content
+├── requirements.txt            # Python dependencies
+├── env_example.txt             # Environment variables template
+├── README.md                   # This file
+├── uploaded_resumes/           # Uploaded resume files (created automatically)
+└── chroma_db/                  # Vector database (created automatically)
 ```
 
 ## Configuration

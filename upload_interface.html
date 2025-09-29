@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Q&A System - Upload Interface</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .section h2 {
+            color: #555;
+            margin-top: 0;
+        }
+        .upload-area {
+            border: 2px dashed #ccc;
+            border-radius: 5px;
+            padding: 20px;
+            text-align: center;
+            margin: 10px 0;
+        }
+        .upload-area.dragover {
+            border-color: #007bff;
+            background-color: #f8f9fa;
+        }
+        input[type="file"] {
+            margin: 10px 0;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .query-area {
+            display: flex;
+            gap: 10px;
+            margin: 10px 0;
+        }
+        input[type="text"] {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .response {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            border-left: 4px solid #007bff;
+        }
+        .error {
+            background-color: #f8d7da;
+            border-left-color: #dc3545;
+        }
+        .success {
+            background-color: #d4edda;
+            border-left-color: #28a745;
+        }
+        .resume-list {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .resume-item {
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .resume-item:last-child {
+            border-bottom: none;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            color: #007bff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Resume Q&A System</h1>
+        
+        <!-- Upload Section -->
+        <div class="section">
+            <h2>Upload Resume</h2>
+            <div class="upload-area" id="uploadArea">
+                <p>Drag and drop your resume file here, or click to select</p>
+                <input type="file" id="fileInput" accept=".pdf,.docx,.doc,.txt">
+                <br>
+                <button onclick="document.getElementById('fileInput').click()">Choose File</button>
+                <button onclick="uploadFile()" id="uploadBtn">Upload Resume</button>
+            </div>
+            <div class="loading" id="uploadLoading">Uploading and processing resume...</div>
+        </div>
+        
+        <!-- Resume List Section -->
+        <div class="section">
+            <h2>Uploaded Resumes</h2>
+            <button onclick="loadResumes()">Refresh List</button>
+            <div id="resumeList" class="resume-list">
+                <p>No resumes uploaded yet.</p>
+            </div>
+        </div>
+        
+        <!-- Query Section -->
+        <div class="section">
+            <h2>Ask Questions</h2>
+            <div class="query-area">
+                <input type="text" id="queryInput" placeholder="Ask a question about the resume..." onkeypress="handleKeyPress(event)">
+                <button onclick="askQuestion()" id="queryBtn">Ask Question</button>
+            </div>
+            <div class="loading" id="queryLoading">Processing your question...</div>
+            <div id="response"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentResumeId = null;
+        const API_BASE = 'http://localhost:8000';
+        
+        // File upload handling
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const uploadLoading = document.getElementById('uploadLoading');
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+            }
+        });
+        
+        uploadArea.addEventListener('click', () => {
+            fileInput.click();
+        });
+        
+        async function uploadFile() {
+            const file = fileInput.files[0];
+            if (!file) {
+                alert('Please select a file first');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            uploadBtn.disabled = true;
+            uploadLoading.style.display = 'block';
+            
+            try {
+                const response = await fetch(`${API_BASE}/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    showMessage(`Resume uploaded successfully! ID: ${result.resume_id}`, 'success');
+                    currentResumeId = result.resume_id;
+                    loadResumes();
+                    fileInput.value = '';
+                } else {
+                    showMessage(`Upload failed: ${result.detail}`, 'error');
+                }
+            } catch (error) {
+                showMessage(`Upload error: ${error.message}`, 'error');
+            } finally {
+                uploadBtn.disabled = false;
+                uploadLoading.style.display = 'none';
+            }
+        }
+        
+        async function loadResumes() {
+            try {
+                const response = await fetch(`${API_BASE}/resumes`);
+                const resumes = await response.json();
+                
+                const resumeList = document.getElementById('resumeList');
+                if (resumes.length === 0) {
+                    resumeList.innerHTML = '<p>No resumes uploaded yet.</p>';
+                    return;
+                }
+                
+                resumeList.innerHTML = resumes.map(resume => `
+                    <div class="resume-item">
+                        <div>
+                            <strong>${resume.filename}</strong><br>
+                            <small>ID: ${resume.resume_id} | Size: ${resume.file_size} bytes</small>
+                        </div>
+                        <div>
+                            <button onclick="selectResume('${resume.resume_id}')">Select</button>
+                            <button onclick="deleteResume('${resume.resume_id}')" style="background-color: #dc3545;">Delete</button>
+                        </div>
+                    </div>
+                `).join('');
+                
+                // Select first resume by default
+                if (!currentResumeId && resumes.length > 0) {
+                    currentResumeId = resumes[0].resume_id;
+                }
+            } catch (error) {
+                showMessage(`Error loading resumes: ${error.message}`, 'error');
+            }
+        }
+        
+        function selectResume(resumeId) {
+            currentResumeId = resumeId;
+            showMessage(`Selected resume: ${resumeId}`, 'success');
+        }
+        
+        async function deleteResume(resumeId) {
+            if (!confirm('Are you sure you want to delete this resume?')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/resumes/${resumeId}`, {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    showMessage('Resume deleted successfully', 'success');
+                    loadResumes();
+                    if (currentResumeId === resumeId) {
+                        currentResumeId = null;
+                    }
+                } else {
+                    showMessage('Failed to delete resume', 'error');
+                }
+            } catch (error) {
+                showMessage(`Delete error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function askQuestion() {
+            const query = document.getElementById('queryInput').value.trim();
+            if (!query) {
+                alert('Please enter a question');
+                return;
+            }
+            
+            const queryBtn = document.getElementById('queryBtn');
+            const queryLoading = document.getElementById('queryLoading');
+            
+            queryBtn.disabled = true;
+            queryLoading.style.display = 'block';
+            
+            try {
+                const requestBody = { query };
+                if (currentResumeId) {
+                    requestBody.resume_id = currentResumeId;
+                }
+                
+                const response = await fetch(`${API_BASE}/query`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    showResponse(result.query, result.response);
+                } else {
+                    showMessage(`Query failed: ${result.detail}`, 'error');
+                }
+            } catch (error) {
+                showMessage(`Query error: ${error.message}`, 'error');
+            } finally {
+                queryBtn.disabled = false;
+                queryLoading.style.display = 'none';
+            }
+        }
+        
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                askQuestion();
+            }
+        }
+        
+        function showResponse(query, response) {
+            const responseDiv = document.getElementById('response');
+            responseDiv.innerHTML = `
+                <div class="response">
+                    <strong>Question:</strong> ${query}<br><br>
+                    <strong>Answer:</strong> ${response}
+                </div>
+            `;
+        }
+        
+        function showMessage(message, type) {
+            const responseDiv = document.getElementById('response');
+            responseDiv.innerHTML = `<div class="response ${type}">${message}</div>`;
+        }
+        
+        // Load resumes on page load
+        window.onload = function() {
+            loadResumes();
+        };
+    </script>
+</body>
+</html>
